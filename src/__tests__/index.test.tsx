@@ -45,13 +45,29 @@ describe('rn-sms-otp-autofill', () => {
     expect(() => requestOtpAutofill()).not.toThrow();
   });
 
-  it('should create event listeners for OTP autofill', () => {
+  it('should create event listeners for OTP autofill with all callbacks', () => {
     const mockCallback = jest.fn();
     const mockErrorCallback = jest.fn();
+    const mockStatusCallback = jest.fn();
 
     Platform.OS = 'android' as any;
 
-    const cleanup = listenOtpAutofill(mockCallback, mockErrorCallback);
+    const cleanup = listenOtpAutofill(
+      mockCallback,
+      mockErrorCallback,
+      mockStatusCallback
+    );
+
+    expect(cleanup).toBeDefined();
+    expect(typeof cleanup).toBe('function');
+  });
+
+  it('should create event listeners for OTP autofill with minimal callbacks', () => {
+    const mockCallback = jest.fn();
+
+    Platform.OS = 'android' as any;
+
+    const cleanup = listenOtpAutofill(mockCallback);
 
     expect(cleanup).toBeDefined();
     expect(typeof cleanup).toBe('function');

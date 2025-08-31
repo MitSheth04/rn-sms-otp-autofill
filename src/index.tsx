@@ -18,22 +18,33 @@ export function stopOtpAutofill() {
 
 export function listenOtpAutofill(
   callback: (otp: string) => void,
-  onError?: (error: string) => void
+  onError?: (error: string) => void,
+  onStatus?: (status: string) => void
 ) {
   if (Platform.OS === 'android') {
     const emitter = new NativeEventEmitter();
     const subOtp = emitter.addListener('onOtpAutofill', (event) => {
       if (event?.otp) callback(event.otp);
     });
+    
     let subError: { remove: () => void } | undefined;
     if (onError) {
       subError = emitter.addListener('onOtpAutofillError', (event) => {
         if (event?.error) onError(event.error);
       });
     }
+    
+    let subStatus: { remove: () => void } | undefined;
+    if (onStatus) {
+      subStatus = emitter.addListener('onOtpAutofillStatus', (event) => {
+        if (event?.status) onStatus(event.status);
+      });
+    }
+    
     return () => {
       subOtp.remove();
       subError?.remove();
+      subStatus?.remove();
     };
   }
   return () => {};

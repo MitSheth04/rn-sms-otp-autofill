@@ -1,7 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.RECEIVE_SMS" />
-    <uses-permission android:name="android.permission.READ_SMS" />
+    <!-- Removed SMS permissions - using Google's SMS Retriever API instead -->
     <application>
-        <!-- Outros componentes -->
+        <!-- SMS Retriever Service for Google's SMS Retriever API -->
+        <service
+            android:name=".SmsRetrieverService"
+            android:exported="false"
+            android:permission="com.google.android.gms.auth.api.phone.permission.SEND">
+            <intent-filter>
+                <action android:name="com.google.android.gms.auth.api.phone.SMS_RETRIEVED" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

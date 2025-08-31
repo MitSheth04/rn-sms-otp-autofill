@@ -1,7 +1,7 @@
 {
   "name": "rn-sms-otp-autofill",
-  "version": "1.1.1",
-  "description": "React Native SMS OTP autofill for Android - TurboModule implementation for automatic SMS OTP code detection and filling",
+  "version": "1.2.0",
+  "description": "React Native SMS OTP autofill for Android using Google's SMS Retriever API - TurboModule implementation for automatic SMS OTP code detection and filling without requiring SMS permissions",
   "main": "./lib/module/index.js",
   "types": "./lib/typescript/src/index.d.ts",
   "exports": {
@@ -22,6 +22,10 @@
     "ios/*.mm",
     "*.podspec",
     "README.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md",
+    "SECURITY.md",
     "LICENSE"
   ],
   "scripts": {
@@ -43,7 +47,11 @@
     "turbo-module",
     "sms-verification",
     "authentication",
-    "mobile"
+    "mobile",
+    "google-sms-retriever",
+    "sms-retriever-api",
+    "no-permissions",
+    "privacy-friendly"
   ],
   "repository": {
     "type": "git",
@@ -55,6 +63,23 @@
     "url": "https://github.com/mensonones/rn-sms-otp-autofill/issues"
   },
   "homepage": "https://github.com/mensonones/rn-sms-otp-autofill#readme",
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/mensonones"
+  },
+  "sideEffects": false,
+  "engines": {
+    "node": ">=16.0.0",
+    "npm": ">=8.0.0"
+  },
+  "os": [
+    "android"
+  ],
+  "cpu": [
+    "arm",
+    "x64",
+    "arm64"
+  ],
   "publishConfig": {
     "registry": "https://registry.npmjs.org/"
   },

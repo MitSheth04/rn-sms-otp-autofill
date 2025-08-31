@@ -74,6 +74,10 @@ def kotlin_version = getExtOrDefault("kotlinVersion")
 dependencies {
   implementation "com.facebook.react:react-android"
   implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
+  
+  // Google Play Services for SMS Retriever API and User Consent API
+  implementation "com.google.android.gms:play-services-auth:20.7.0"
+  implementation "com.google.android.gms:play-services-auth-api-phone:18.0.1"
 }
 
 react {

@@ -3,7 +3,7 @@
 [![Português](https://img.shields.io/badge/lang-Português-green.svg)](README.md)
 [![English](https://img.shields.io/badge/lang-English-blue.svg)](README.en.md)
 
-**React Native module for automatic OTP code filling from SMS on Android using Google's SMS Retriever API - No SMS permissions required! 🚀**
+**React Native module for automatic OTP code filling from SMS using Google's SMS Retriever API - No SMS permissions required! 🚀**
 
 ---
 
@@ -68,7 +68,7 @@ $RNNewArchEnabled = true
 
 ### iOS
 
-iOS has native OTP autofill, so this module is specific to Android.
+iOS has native OTP autofill support, so this module provides a graceful fallback on iOS with informative console warnings. The library can now be installed on any platform without restrictions.
 
 ---
 

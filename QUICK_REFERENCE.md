@@ -115,7 +115,7 @@ function OtpScreen() {
 
 - **Call order matters**: `requestOtpAutofill()` → `listenOtpAutofill()` → cleanup
 - **Always cleanup**: Call the cleanup function and `stopOtpAutofill()`
-- **Android only**: This module works only on Android
+- **Cross-platform**: Works on Android (full support), iOS (graceful fallback)
 - **No permissions**: Uses Google's SMS Retriever API (no SMS permissions needed)
 
 ## 🔧 Troubleshooting

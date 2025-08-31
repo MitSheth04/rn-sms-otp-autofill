@@ -2,7 +2,7 @@
 
 ## Overview
 
-The `rn-sms-otp-autofill` library provides a React Native module for automatic OTP code filling from SMS on Android devices. It uses Google's SMS Retriever API and requires no SMS permissions.
+The `rn-sms-otp-autofill` library provides a React Native module for automatic OTP code filling from SMS using Google's SMS Retriever API. It requires no SMS permissions and provides graceful fallbacks on unsupported platforms.
 
 ## 📱 Core API Functions
 
@@ -31,7 +31,7 @@ import { requestOtpAutofill } from 'rn-sms-otp-autofill';
 requestOtpAutofill();
 ```
 
-**Platform Support:** Android only (iOS has native OTP autofill)
+**Platform Support:** Android (full support), iOS (graceful fallback with console warnings)
 
 ---
 

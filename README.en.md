@@ -3,7 +3,7 @@
 [![Português](https://img.shields.io/badge/lang-Português-green.svg)](README.md)
 [![English](https://img.shields.io/badge/lang-English-blue.svg)](README.en.md)
 
-**React Native module for automatic OTP code filling from SMS on Android.**
+**React Native module for automatic OTP code filling from SMS using Google's SMS Retriever API - No SMS permissions required! 🚀**
 
 ---
 
@@ -24,12 +24,14 @@ This module is implemented as a TurboModule and requires:
 
 **Android**  
 In the `android/gradle.properties` file:
+
 ```properties
 newArchEnabled=true
 ```
 
 **iOS**  
 In the `ios/Podfile` file:
+
 ```ruby
 use_frameworks! :linkage => :static
 $RNNewArchEnabled = true
@@ -41,10 +43,12 @@ $RNNewArchEnabled = true
 
 1. **Permissions:**  
    Required permissions are automatically included by the module via manifest merge:
+
    ```xml
    <uses-permission android:name="android.permission.RECEIVE_SMS" />
    <uses-permission android:name="android.permission.READ_SMS" />
    ```
+
    > 💡 Tip: You don't need to manually add these permissions to your AndroidManifest.xml - they are automatically merged during build. However, it's good practice to verify they are present.
 
 2. **React Native 0.68+:**  
@@ -54,23 +58,26 @@ $RNNewArchEnabled = true
 
 ### iOS
 
-iOS has native OTP autofill, so this module is Android-specific.
+iOS has native OTP autofill support, so this module provides a graceful fallback on iOS with informative console warnings. The library can now be installed on any platform without restrictions.
 
 ---
 
 ## 🔄 Current Status and Future Improvements
 
 > 🛠️ **Important:**  
-Currently, this module uses the traditional approach based on permissions:
+> Currently, this module uses the traditional approach based on permissions:
+
 ```xml
 <uses-permission android:name="android.permission.RECEIVE_SMS" />
 <uses-permission android:name="android.permission.READ_SMS" />
 ```
+
 This approach still works, but is considered sensitive by Google Play and requires additional justifications during the app publishing process.
 
 ⚠️ Therefore, we are working on a new version based on the SMS Retriever API, which allows reading OTP codes without requesting sensitive permissions, being fully aligned with store policies.
 
 #### The new version will:
+
 - Remove dependency on RECEIVE_SMS and READ_SMS;
 - Use only Google-approved APIs (SMS Retriever);
 - Maintain compatibility with New Architecture and TurboModules.

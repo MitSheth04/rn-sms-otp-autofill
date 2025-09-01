@@ -15,7 +15,9 @@ import com.google.android.gms.auth.api.credentials.Credentials
 import com.google.android.gms.auth.api.credentials.HintRequest
 import com.google.android.gms.auth.api.phone.SmsRetriever
 import com.google.android.gms.auth.api.phone.SmsRetrieverClient
+import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.GoogleApiClient
+import com.google.android.gms.common.api.Status
 import com.google.android.gms.tasks.Task
 
 @ReactModule(name = RnSmsOtpAutofillModule.NAME)
@@ -29,7 +31,6 @@ class RnSmsOtpAutofillModule(reactContext: ReactApplicationContext) :
   private var smsBroadcastReceiver: BroadcastReceiver? = null
   
   private val PHONE_HINT_REQUEST_CODE = 1001
-  private val USER_CONSENT_REQUEST_CODE = 1002
 
   init {
     // Register broadcast receiver for SMS retrieval results
@@ -60,15 +61,57 @@ class RnSmsOtpAutofillModule(reactContext: ReactApplicationContext) :
       .emit("onOtpAutofillStatus", params)
   }
 
+  /**
+   * BroadcastReceiver to wait for SMS messages as per official documentation
+   * This follows the pattern from: https://developer.android.com/identity/sms-retriever#send-code-to-server
+   */
   private fun registerSmsBroadcastReceiver() {
     smsBroadcastReceiver = object : BroadcastReceiver() {
       override fun onReceive(context: Context?, intent: Intent?) {
         when (intent?.action) {
+          // Handle direct SMS Retriever broadcasts
+          SmsRetriever.SMS_RETRIEVED_ACTION -> {
+            val extras = intent.extras
+            val status = extras?.get(SmsRetriever.EXTRA_STATUS) as? Status
+
+            when (status?.statusCode) {
+              CommonStatusCodes.SUCCESS -> {
+                // Get SMS message contents as per official docs
+                val message = extras.getString(SmsRetriever.EXTRA_SMS_MESSAGE)
+                message?.let { smsMessage ->
+                  Log.d(NAME, "SMS retrieved successfully: $smsMessage")
+                  
+                  // Extract one-time code from the message
+                  val otp = extractOtp(smsMessage)
+                  if (otp != null) {
+                    Log.d(NAME, "OTP extracted: $otp")
+                    sendOtpToJs(otp)
+                    sendStatusToJs("OTP extracted successfully")
+                  } else {
+                    Log.w(NAME, "No valid OTP found in SMS")
+                    sendErrorToJs("No valid OTP found in SMS")
+                  }
+                } ?: run {
+                  sendErrorToJs("SMS message is null")
+                }
+              }
+              CommonStatusCodes.TIMEOUT -> {
+                Log.w(NAME, "SMS retrieval timeout (5 minutes)")
+                sendErrorToJs("SMS retrieval timeout")
+              }
+              else -> {
+                Log.e(NAME, "SMS retrieval failed with status: ${status?.statusCode}")
+                sendErrorToJs("SMS retrieval failed: ${status?.statusCode}")
+              }
+            }
+          }
+          // Handle broadcasts from SmsRetrieverBroadcastReceiver
           "SMS_OTP_RETRIEVED" -> {
             val otp = intent.getStringExtra("otp")
             otp?.let {
-              Log.d(NAME, "OTP received from service: $it")
+              Log.d(NAME, "OTP received from broadcast receiver: $it")
               sendOtpToJs(it)
+              sendStatusToJs("OTP extracted successfully")
             }
           }
           "SMS_RETRIEVAL_TIMEOUT" -> {
@@ -84,7 +127,9 @@ class RnSmsOtpAutofillModule(reactContext: ReactApplicationContext) :
       }
     }
 
+    // Register receiver for both direct SMS Retriever and our custom broadcasts
     val filter = IntentFilter().apply {
+      addAction(SmsRetriever.SMS_RETRIEVED_ACTION)
       addAction("SMS_OTP_RETRIEVED")
       addAction("SMS_RETRIEVAL_TIMEOUT")
       addAction("SMS_RETRIEVAL_ERROR")
@@ -95,17 +140,18 @@ class RnSmsOtpAutofillModule(reactContext: ReactApplicationContext) :
 
   /**
    * Requests the native module to attempt OTP autofill using Google's SMS Retriever API
+   * Follows the official documentation pattern
    */
   override fun requestOtpAutofill() {
     try {
-      // Initialize SMS Retriever client
+      // Get an instance of SmsRetrieverClient as per official docs
       smsRetrieverClient = SmsRetriever.getClient(reactApplicationContext)
       
       // Start SMS retrieval
       startSmsRetrieval()
       
-      // Also start user consent flow for better user experience
-      startUserConsentFlow()
+      // Optionally start phone number hint flow for better UX
+      startPhoneNumberHintFlow()
       
     } catch (e: Exception) {
       Log.e(NAME, "Error starting SMS retrieval: ${e.message}")
@@ -113,23 +159,29 @@ class RnSmsOtpAutofillModule(reactContext: ReactApplicationContext) :
     }
   }
 
+  /**
+   * Start SMS retrieval as per official documentation
+   */
   private fun startSmsRetrieval() {
+    // Starts SmsRetriever, which waits for ONE matching SMS message until timeout (5 minutes)
     smsRetrieverTask = smsRetrieverClient?.startSmsRetriever()
+    
+    // Listen for success/failure of the start Task as per official docs
     smsRetrieverTask?.addOnSuccessListener {
       Log.d(NAME, "SMS Retriever started successfully")
-      sendStatusToJs("SMS Retriever started")
-      
-      // The service will handle SMS retrieval automatically
-      sendStatusToJs("Listening for SMS messages...")
+      sendStatusToJs("SMS Retriever started - listening for SMS messages")
     }?.addOnFailureListener { exception ->
       Log.e(NAME, "SMS Retriever failed to start: ${exception.message}")
       sendErrorToJs("SMS Retriever failed to start: ${exception.message}")
     }
   }
 
-  private fun startUserConsentFlow() {
+  /**
+   * Start phone number hint flow as per official documentation
+   */
+  private fun startPhoneNumberHintFlow() {
     try {
-      // Request phone number hint
+      // Request phone number hint as per official docs
       val hintRequest = HintRequest.Builder()
         .setPhoneNumberIdentifierSupported(true)
         .build()
@@ -139,14 +191,17 @@ class RnSmsOtpAutofillModule(reactContext: ReactApplicationContext) :
       
       task.addOnSuccessListener { intentSender ->
         pendingIntentSender = intentSender
-        sendStatusToJs("Phone number hint requested")
+        sendStatusToJs("Phone number hint available")
+        
+        // Note: The actual phone number hint UI should be triggered by the app
+        // This is just preparation for when the app wants to show the hint picker
       }.addOnFailureListener { exception ->
         Log.w(NAME, "Phone hint failed: ${exception.message}")
-        // Continue without phone hint
+        // Continue without phone hint - this is optional
       }
     } catch (e: Exception) {
-      Log.w(NAME, "User consent flow failed: ${e.message}")
-      // Continue without user consent
+      Log.w(NAME, "Phone number hint flow failed: ${e.message}")
+      // Continue without phone hint - this is optional
     }
   }
 
@@ -172,7 +227,7 @@ class RnSmsOtpAutofillModule(reactContext: ReactApplicationContext) :
   }
 
   /**
-   * Handle activity results for phone hint and user consent
+   * Handle activity results for phone hint
    */
   fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
     when (requestCode) {
@@ -182,20 +237,8 @@ class RnSmsOtpAutofillModule(reactContext: ReactApplicationContext) :
           credential?.id?.let { phoneNumber ->
             Log.d(NAME, "Phone number hint received: $phoneNumber")
             sendStatusToJs("Phone number detected: $phoneNumber")
-          }
-        }
-      }
-      USER_CONSENT_REQUEST_CODE -> {
-        if (resultCode == Activity.RESULT_OK && data != null) {
-          val message = data.getStringExtra(SmsRetriever.EXTRA_SMS_MESSAGE)
-          message?.let { smsMessage ->
-            val otp = extractOtp(smsMessage)
-            if (otp != null) {
-              Log.d(NAME, "OTP extracted from user consent: $otp")
-              sendOtpToJs(otp)
-            } else {
-              sendErrorToJs("No valid OTP found in SMS")
-            }
+            // Note: The phone number should be sent to your server for SMS verification
+            // as per the official documentation step 3
           }
         }
       }
@@ -204,9 +247,11 @@ class RnSmsOtpAutofillModule(reactContext: ReactApplicationContext) :
 
   /**
    * Extract OTP from SMS message using regex
+   * This should be customized based on your server's SMS format
    */
   private fun extractOtp(message: String): String? {
     // Regex to find 4-6 digit codes
+    // This should be customized based on your server's SMS format
     val regex = Regex("\\b\\d{4,6}\\b")
     return regex.find(message)?.value
   }

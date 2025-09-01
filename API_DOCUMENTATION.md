@@ -4,6 +4,36 @@
 
 The `rn-sms-otp-autofill` library provides a React Native module for automatic OTP code filling from SMS using Google's SMS Retriever API. It requires no SMS permissions and provides graceful fallbacks on unsupported platforms.
 
+## 🔧 SMS Retriever API Implementation
+
+This library implements Google's SMS Retriever API following the [official Android documentation](https://developer.android.com/identity/sms-retriever#send-code-to-server). The implementation includes:
+
+### ✅ **Official Documentation Compliance**
+
+1. **SMS Retriever Client**: Uses `SmsRetriever.getClient()` and `startSmsRetriever()`
+2. **BroadcastReceiver Pattern**: Implements the recommended `BroadcastReceiver` pattern
+3. **Proper Permissions**: Uses `com.google.android.gms.auth.api.phone.permission.SEND` correctly
+4. **Status Handling**: Handles `SUCCESS`, `TIMEOUT`, and error status codes
+5. **Phone Number Hints**: Optional phone number hint flow for better UX
+6. **No SMS Permissions**: Follows Google Play Store guidelines
+
+### 📱 **Implementation Flow**
+
+The library follows the 5-step process from the official documentation:
+
+1. **Get Phone Number Hint** (Optional): Uses Credentials API for phone number detection
+2. **Start SMS Retriever**: Calls `startSmsRetriever()` to begin listening
+3. **Send Phone Number to Server**: App should send phone number to verification server
+4. **Receive Verification Messages**: Handles `SmsRetriever.SMS_RETRIEVED_ACTION` broadcasts
+5. **Extract and Send OTP**: Extracts OTP and sends to JavaScript layer
+
+### 🛡️ **Security Features**
+
+- **No SMS Permissions**: Uses Google's approved APIs only
+- **Google Play Compliant**: Follows Play Store policies
+- **Privacy-Friendly**: No access to user's SMS inbox
+- **Automatic Timeout**: 5-minute timeout as per API specification
+
 ## 📱 Core API Functions
 
 ### `requestOtpAutofill()`
@@ -32,6 +62,13 @@ requestOtpAutofill();
 ```
 
 **Platform Support:** Android (full support), iOS (graceful fallback with console warnings)
+
+**Implementation Details:**
+
+- Calls `SmsRetriever.getClient()` to get SMS Retriever client
+- Starts SMS retrieval with `startSmsRetriever()`
+- Optionally prepares phone number hint flow
+- Listens for SMS broadcasts for up to 5 minutes
 
 ---
 
@@ -100,19 +137,25 @@ Called when an OTP code is successfully extracted from an SMS message.
 
 #### `onError(error: string)`
 
-Called when an error occurs during the OTP retrieval process.
+Called when an error occurs during SMS retrieval or OTP extraction.
 
 - **Parameter:** `error` - Error message describing what went wrong
-- **When called:** When SMS retrieval fails, timeout occurs, or other errors happen
-- **Common usage:** Display error messages to users, log errors, retry logic
+- **Common error types:**
+  - `"SMS retrieval timeout"` - 5-minute timeout reached
+  - `"SMS Retriever failed to start"` - Google Play Services issue
+  - `"No valid OTP found in SMS"` - OTP extraction failed
+  - `"SMS retrieval failed: [status_code]"` - API error
 
 #### `onStatus(status: string)`
 
 Called for status updates during the SMS retrieval process.
 
 - **Parameter:** `status` - Status message describing current state
-- **When called:** When starting to listen, SMS detected, processing, etc.
-- **Common usage:** Show loading states, progress indicators, user feedback
+- **Common status messages:**
+  - `"SMS Retriever started - listening for SMS messages"`
+  - `"Phone number hint available"`
+  - `"OTP extracted successfully"`
+  - `"SMS autofill stopped"`
 
 ---
 
@@ -130,7 +173,7 @@ function stopOtpAutofill(): void;
 
 **Returns:** `void`
 
-**Description:** This function stops the background SMS listening process and frees up system resources. It should be called when you want to stop listening for SMS messages.
+**Description:** This function stops the SMS listening process and cleans up all resources. It should be called when you want to stop listening for SMS messages, typically when leaving the OTP input screen.
 
 **Usage:**
 
@@ -141,250 +184,110 @@ import { stopOtpAutofill } from 'rn-sms-otp-autofill';
 stopOtpAutofill();
 ```
 
-**When to call:**
+**Implementation Details:**
 
-- When leaving the OTP input screen
-- When OTP is successfully entered and verified
-- When the component unmounts
-- When manually stopping the process
+- Cancels the SMS Retriever task
+- Cleans up client references
+- Stops listening for broadcasts
+- Frees up system resources
 
----
+## 🔧 Advanced Usage
 
-## 🪝 Custom Hook: `useOtpAutofill`
+### Custom OTP Extraction
 
-**Purpose:** A React hook that simplifies the OTP autofill implementation by handling all the complexity internally.
+The library uses a default regex pattern to extract 4-6 digit codes. For custom SMS formats, you can modify the extraction logic in the native code:
 
-**Signature:**
-
-```typescript
-function useOtpAutofill(
-  onOtp: (otp: string) => void,
-  onError?: (error: string) => void,
-  onStatus?: (status: string) => void
-): void;
-```
-
-**Parameters:** Same as `listenOtpAutofill`
-
-**Returns:** `void`
-
-**Description:** This hook automatically handles the complete lifecycle of OTP autofill:
-
-1. Calls `requestOtpAutofill()` when the component mounts
-2. Sets up event listeners using `listenOtpAutofill()`
-3. Automatically cleans up when the component unmounts
-4. Calls `stopOtpAutofill()` during cleanup
-
-**Usage:**
-
-```jsx
-import { useOtpAutofill } from 'rn-sms-otp-autofill';
-
-function OtpScreen() {
-  const [otpCode, setOtpCode] = useState('');
-
-  useOtpAutofill(
-    (otp) => setOtpCode(otp),
-    (error) => console.error(error),
-    (status) => console.log(status)
-  );
-
-  return (
-    <TextInput
-      value={otpCode}
-      onChangeText={setOtpCode}
-      placeholder="Enter OTP"
-    />
-  );
+```kotlin
+// In RnSmsOtpAutofillModule.kt
+private fun extractOtp(message: String): String? {
+  // Customize this regex based on your server's SMS format
+  val regex = Regex("\\b\\d{4,6}\\b")
+  return regex.find(message)?.value
 }
 ```
 
----
+### Phone Number Hint Integration
 
-## 🔄 Complete Implementation Patterns
-
-### Pattern 1: Manual Control (Most Flexible)
-
-```jsx
-import React, { useEffect, useState } from 'react';
-import {
-  requestOtpAutofill,
-  listenOtpAutofill,
-  stopOtpAutofill,
-} from 'rn-sms-otp-autofill';
-
-function OtpScreen() {
-  const [otpCode, setOtpCode] = useState('');
-  const [isListening, setIsListening] = useState(false);
-
-  useEffect(() => {
-    // Start listening
-    requestOtpAutofill();
-    setIsListening(true);
-
-    // Set up listeners
-    const cleanup = listenOtpAutofill(
-      (otp) => {
-        setOtpCode(otp);
-        setIsListening(false);
-      },
-      (error) => {
-        console.error('Error:', error);
-        setIsListening(false);
-      },
-      (status) => {
-        console.log('Status:', status);
-      }
-    );
-
-    // Cleanup on unmount
-    return () => {
-      cleanup();
-      stopOtpAutofill();
-      setIsListening(false);
-    };
-  }, []);
-
-  return (
-    <View>
-      <Text>OTP Code: {otpCode}</Text>
-      <Text>Status: {isListening ? 'Listening...' : 'Not listening'}</Text>
-    </View>
-  );
-}
-```
-
-### Pattern 2: Using the Hook (Simplest)
-
-```jsx
-import React, { useState } from 'react';
-import { useOtpAutofill } from 'rn-sms-otp-autofill';
-
-function OtpScreen() {
-  const [otpCode, setOtpCode] = useState('');
-
-  useOtpAutofill(
-    (otp) => setOtpCode(otp),
-    (error) => console.error(error),
-    (status) => console.log(status)
-  );
-
-  return (
-    <TextInput
-      value={otpCode}
-      onChangeText={setOtpCode}
-      placeholder="Enter OTP"
-    />
-  );
-}
-```
-
-### Pattern 3: Advanced with Manual Start/Stop
-
-```jsx
-import React, { useState, useRef } from 'react';
-import {
-  requestOtpAutofill,
-  listenOtpAutofill,
-  stopOtpAutofill,
-} from 'rn-sms-otp-autofill';
-
-function AdvancedOtpScreen() {
-  const [otpCode, setOtpCode] = useState('');
-  const [isListening, setIsListening] = useState(false);
-  const cleanupRef = useRef(() => {});
-
-  const startListening = () => {
-    requestOtpAutofill();
-
-    const cleanup = listenOtpAutofill(
-      (otp) => {
-        setOtpCode(otp);
-        setIsListening(false);
-      },
-      (error) => {
-        console.error('Error:', error);
-        setIsListening(false);
-      }
-    );
-
-    cleanupRef.current = cleanup;
-    setIsListening(true);
-  };
-
-  const stopListening = () => {
-    cleanupRef.current();
-    stopOtpAutofill();
-    setIsListening(false);
-  };
-
-  return (
-    <View>
-      <TextInput value={otpCode} onChangeText={setOtpCode} />
-      <Button
-        title={isListening ? 'Stop Listening' : 'Start Listening'}
-        onPress={isListening ? stopListening : startListening}
-      />
-    </View>
-  );
-}
-```
-
----
-
-## 📋 Function Call Order
-
-**Important:** The functions must be called in the correct order for proper operation:
-
-1. **`requestOtpAutofill()`** - Start the SMS retrieval process
-2. **`listenOtpAutofill()`** - Set up event listeners
-3. **Cleanup** - Call the cleanup function and `stopOtpAutofill()`
-
-**Incorrect order example:**
+For better user experience, you can integrate with the phone number hint flow:
 
 ```js
-// ❌ Wrong - listeners before starting
-const cleanup = listenOtpAutofill(onOtp);
-requestOtpAutofill();
+// Get the pending intent sender for phone hint
+const intentSender = RnSmsOtpAutofill.getPendingIntentSender();
 
-// ✅ Correct - start first, then listen
-requestOtpAutofill();
-const cleanup = listenOtpAutofill(onOtp);
+// Launch phone hint picker (requires Activity context)
+if (intentSender) {
+  startIntentSenderForResult(
+    intentSender,
+    PHONE_HINT_REQUEST_CODE,
+    null,
+    0,
+    0,
+    0
+  );
+}
 ```
 
----
+### Server Integration
 
-## 🔒 Platform Support
+As per the official documentation, you should:
 
-| Platform    | Support         | Notes                           |
-| ----------- | --------------- | ------------------------------- |
-| **Android** | ✅ Full Support | Uses Google's SMS Retriever API |
-| **iOS**     | ❌ No Support   | iOS has native OTP autofill     |
+1. **Send phone number to server** after getting it from phone hint
+2. **Server sends SMS** with verification code
+3. **Library receives SMS** automatically via SMS Retriever API
+4. **Extract OTP** and send to your server for verification
 
----
+```js
+// Example server integration
+const phoneNumber = 'user_phone_number';
+const response = await fetch('/api/send-verification', {
+  method: 'POST',
+  body: JSON.stringify({ phoneNumber }),
+});
 
-## ⚠️ Important Considerations
+// Library will automatically receive the SMS and extract OTP
+```
 
-### Memory Management
+## 🚨 Troubleshooting
 
-- Always call the cleanup function returned by `listenOtpAutofill()`
-- Always call `stopOtpAutofill()` when done
-- Use `useEffect` cleanup or component unmount handlers
+### Common Issues
 
-### Error Handling
+1. **SMS not received:**
+   - Ensure `requestOtpAutofill()` was called
+   - Check Google Play Services is up to date
+   - Verify SMS format matches extraction regex
 
-- Implement proper error handling in your `onError` callback
-- Consider retry logic for failed SMS retrievals
-- Provide user feedback for errors
+2. **Timeout errors:**
+   - SMS Retriever has a 5-minute timeout
+   - Ensure server sends SMS promptly
+   - Consider retrying with `requestOtpAutofill()`
 
-### Performance
+3. **Google Play Services errors:**
+   - Update Google Play Services
+   - Check device has internet connection
+   - Verify app has proper permissions
 
-- Don't call these functions multiple times unnecessarily
-- Use one listener per screen/component
-- Clean up listeners when switching between screens
+### Debug Logging
 
-### User Experience
+Enable debug logging to troubleshoot issues:
 
-- Show loading states while listening for SMS
-- Provide clear feedback when OTP is received
-- Handle cases where SMS might not arrive immediately
+```js
+// Listen for status updates to debug
+listenOtpAutofill(
+  (otp) => console.log('OTP:', otp),
+  (error) => console.error('Error:', error),
+  (status) => console.log('Status:', status)
+);
+```
+
+## 📋 Requirements
+
+- **Android:** API level 19+ with Google Play Services
+- **React Native:** 0.68+ with New Architecture enabled
+- **Google Play Services:** Version 19.8.31 or higher
+- **Permissions:** No SMS permissions required
+
+## 🔗 Related Documentation
+
+- [Android SMS Retriever API](https://developer.android.com/identity/sms-retriever)
+- [Google Play Services](https://developers.google.com/android/guides/overview)
+- [React Native New Architecture](https://reactnative.dev/docs/the-new-architecture)

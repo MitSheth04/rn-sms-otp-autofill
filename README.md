@@ -1,36 +1,49 @@
-
 # 📱 rn-sms-otp-autofill
 
 [![Português](https://img.shields.io/badge/lang-Português-green.svg)](README.md)
 [![English](https://img.shields.io/badge/lang-English-blue.svg)](README.en.md)
 
-**Módulo React Native para preenchimento automático de códigos OTP recebidos via SMS no Android.**
+**React Native module for automatic OTP code filling from SMS using Google's SMS Retriever API - No SMS permissions required! 🚀**
 
 ---
 
-## 📦 Instalação
+## ✨ What's New in v1.2.0
+
+🎉 **Major Update: Now using Google's SMS Retriever API!**
+
+- ✅ **No SMS permissions required** - More privacy-friendly
+- ✅ **Google Play Store compliant** - Follows industry standards
+- ✅ **Better user experience** - No permission dialogs
+- ✅ **More secure** - Uses Google's approved APIs
+- ✅ **Automatic SMS detection** - Works seamlessly in background
+
+---
+
+## 📦 Installation
 
 ```sh
 npm install rn-sms-otp-autofill
 ```
 
-### 🏗️ Requisitos
+### 🏗️ Requirements
 
-Este módulo é implementado como TurboModule e requer:
+This module is implemented as a TurboModule and requires:
 
 - **React Native 0.68+**
-- **New Architecture habilitada**
+- **New Architecture enabled**
 
-#### Para habilitar a New Architecture em seu projeto:
+#### To enable New Architecture in your project:
 
 **Android**  
-No arquivo `android/gradle.properties`:
+In `android/gradle.properties`:
+
 ```properties
 newArchEnabled=true
 ```
 
 **iOS**  
-No arquivo `ios/Podfile`:
+In `ios/Podfile`:
+
 ```ruby
 use_frameworks! :linkage => :static
 $RNNewArchEnabled = true
@@ -40,163 +53,366 @@ $RNNewArchEnabled = true
 
 ### Android
 
-1. **Permissões:**  
-   As permissões necessárias são incluídas automaticamente pelo módulo via manifest merge:
-   ```xml
-   <uses-permission android:name="android.permission.RECEIVE_SMS" />
-   <uses-permission android:name="android.permission.READ_SMS" />
-   ```
-   > 💡 Dica: Não é necessário adicionar essas permissões manualmente no seu AndroidManifest.xml - elas são mergeadas automaticamente durante o build. Porém, é uma boa prática verificar se estão presentes.
+1. **No SMS Permissions Required!** 🎉  
+   The module now uses Google's SMS Retriever API, which doesn't require any SMS permissions.
 
-2. **React Native 0.68+:**  
-   O módulo é automaticamente linkado via autolinking (TurboModule).
+2. **Google Play Services:**  
+   The module automatically includes the necessary Google Play Services dependencies.
 
-> **Nota:** Este módulo requer React Native 0.68+ com New Architecture habilitada, pois é implementado como TurboModule.
+3. **React Native 0.68+:**  
+   The module is automatically linked via autolinking (TurboModule).
+
+> **Note:** This module requires React Native 0.68+ with New Architecture enabled, as it's implemented as a TurboModule.
 
 ---
 
 ### iOS
 
-O iOS possui autofill nativo de OTP, então este módulo é específico para Android.
+iOS has native OTP autofill support, so this module provides a graceful fallback on iOS with informative console warnings. The library can now be installed on any platform without restrictions.
 
 ---
 
-## 🔄 Status atual e futuras melhorias
+## 🚀 API Reference
 
-> 🛠️ **Importante:**  
-Atualmente, este módulo utiliza a abordagem tradicional baseada nas permissões:
-```xml
-<uses-permission android:name="android.permission.RECEIVE_SMS" />
-<uses-permission android:name="android.permission.READ_SMS" />
-```
-Essa abordagem ainda funciona, porém é considerada sensível pela Google Play e requer justificativas adicionais no processo de publicação do app.
+The library provides **three main functions** for OTP autofill functionality:
 
-⚠️ Por isso, estamos trabalhando em uma nova versão baseada na SMS Retriever API, que permite a leitura do código OTP sem solicitar permissões sensíveis, estando totalmente alinhada com as políticas da loja.
+### Core Functions
 
-#### A nova versão irá:
-- Remover a dependência de RECEIVE_SMS e READ_SMS;
-- Usar somente APIs aprovadas pelo Google (SMS Retriever);
-- Manter compatibilidade com a New Architecture e TurboModules.
+#### 1. `requestOtpAutofill()`
 
-⏳ **Fique atento:** O suporte ao SMS Retriever será lançado em breve.  
-Enquanto isso, recomendamos revisar as políticas da Play Store para permissões de SMS caso pretenda publicar seu app com as permissões atuais.
+**Purpose:** Initiates the SMS retrieval process using Google's SMS Retriever API.
 
----
-
-## 🚀 Uso Básico
-
-### Importação - Opções Disponíveis
+**Usage:**
 
 ```js
-// Opção 1: Importação nomeada (recomendado)
+import { requestOtpAutofill } from 'rn-sms-otp-autofill';
+
+// Start listening for incoming SMS
+requestOtpAutofill();
+```
+
+**When to call:** Call this function when you want to start listening for SMS messages (typically when the OTP input screen is displayed).
+
+---
+
+#### 2. `listenOtpAutofill(onOtp, onError?, onStatus?)`
+
+**Purpose:** Sets up event listeners for OTP-related events.
+
+**Parameters:**
+
+- `onOtp: (otp: string) => void` - **Required** - Callback when OTP is received
+- `onError?: (error: string) => void` - **Optional** - Callback for error handling
+- `onStatus?: (status: string) => void` - **Optional** - Callback for status updates
+
+**Returns:** A cleanup function that removes all listeners
+
+**Usage:**
+
+```js
+import { listenOtpAutofill } from 'rn-sms-otp-autofill';
+
+const removeListeners = listenOtpAutofill(
+  (otp) => {
+    console.log('OTP received:', otp);
+    // Auto-fill your OTP input here
+    setOtpCode(otp);
+  },
+  (error) => {
+    console.error('OTP error:', error);
+    // Handle errors (e.g., show error message)
+  },
+  (status) => {
+    console.log('Status update:', status);
+    // Handle status updates (e.g., "Listening for SMS", "SMS detected")
+  }
+);
+
+// Later, when cleaning up:
+removeListeners();
+```
+
+---
+
+#### 3. `stopOtpAutofill()`
+
+**Purpose:** Stops the SMS retrieval process and cleans up resources.
+
+**Usage:**
+
+```js
+import { stopOtpAutofill } from 'rn-sms-otp-autofill';
+
+// Stop listening for SMS
+stopOtpAutofill();
+```
+
+**When to call:** Call this when you want to stop listening for SMS (typically when leaving the OTP screen or when OTP is successfully entered).
+
+---
+
+## 🎯 Complete Usage Examples
+
+### Basic Implementation
+
+```jsx
+import React, { useEffect, useState } from 'react';
+import { View, TextInput, Text } from 'react-native';
 import {
   requestOtpAutofill,
   listenOtpAutofill,
   stopOtpAutofill,
 } from 'rn-sms-otp-autofill';
 
-// Opção 2: Importação default
-import RnSmsOtpAutofill from 'rn-sms-otp-autofill';
-// Use: RnSmsOtpAutofill.requestOtpAutofill()
-
-// Opção 3: Acesso direto ao TurboModule
-import { RnSmsOtpAutofill } from 'rn-sms-otp-autofill';
-// Para uso avançado do módulo nativo
-```
-
-### Exemplo de Uso
-
-```js
-import React, { useState, useEffect } from 'react';
-import { View, TextInput } from 'react-native';
-import {
-  requestOtpAutofill,
-  listenOtpAutofill,
-  stopOtpAutofill,
-} from 'rn-sms-otp-autofill';
-
-export default function OtpScreen() {
-  const [otp, setOtp] = useState('');
+function OtpScreen() {
+  const [otpCode, setOtpCode] = useState('');
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
 
   useEffect(() => {
+    // Step 1: Start listening for SMS
     requestOtpAutofill();
-    const removeListener = listenOtpAutofill(
-      (otpCode) => setOtp(otpCode),
-      (error) => console.error(error)
+
+    // Step 2: Set up event listeners
+    const removeListeners = listenOtpAutofill(
+      (otp) => {
+        // OTP received - auto-fill the input
+        setOtpCode(otp);
+        setStatus('OTP automatically filled!');
+        setError('');
+      },
+      (errorMsg) => {
+        // Handle errors
+        setError(errorMsg);
+        setStatus('');
+      },
+      (statusMsg) => {
+        // Handle status updates
+        setStatus(statusMsg);
+      }
     );
+
+    // Step 3: Cleanup when component unmounts
     return () => {
-      removeListener();
+      removeListeners();
       stopOtpAutofill();
     };
   }, []);
 
   return (
-    <TextInput
-      value={otp}
-      onChangeText={setOtp}
-      placeholder="Digite o código OTP"
-      keyboardType="numeric"
-      maxLength={6}
-    />
+    <View>
+      <Text>Enter OTP Code</Text>
+      <TextInput
+        value={otpCode}
+        onChangeText={setOtpCode}
+        placeholder="Enter 6-digit code"
+        keyboardType="numeric"
+        maxLength={6}
+      />
+      {status ? <Text style={{ color: 'green' }}>{status}</Text> : null}
+      {error ? <Text style={{ color: 'red' }}>{error}</Text> : null}
+    </View>
+  );
+}
+```
+
+### Using the Custom Hook (Recommended)
+
+```jsx
+import React, { useState } from 'react';
+import { View, TextInput, Text } from 'react-native';
+import { useOtpAutofill } from 'rn-sms-otp-autofill';
+
+function OtpScreen() {
+  const [otpCode, setOtpCode] = useState('');
+
+  // The hook handles all the complexity for you
+  useOtpAutofill(
+    (otp) => {
+      // OTP received
+      setOtpCode(otp);
+    },
+    (error) => {
+      // Handle errors
+      console.error('OTP Error:', error);
+    },
+    (status) => {
+      // Handle status updates
+      console.log('Status:', status);
+    }
+  );
+
+  return (
+    <View>
+      <Text>Enter OTP Code</Text>
+      <TextInput
+        value={otpCode}
+        onChangeText={setOtpCode}
+        placeholder="Enter 6-digit code"
+        keyboardType="numeric"
+        maxLength={6}
+      />
+    </View>
+  );
+}
+```
+
+### Advanced Implementation with Manual Control
+
+```jsx
+import React, { useState, useRef } from 'react';
+import { View, TextInput, Button, Text } from 'react-native';
+import {
+  requestOtpAutofill,
+  listenOtpAutofill,
+  stopOtpAutofill,
+} from 'rn-sms-otp-autofill';
+
+function AdvancedOtpScreen() {
+  const [otpCode, setOtpCode] = useState('');
+  const [isListening, setIsListening] = useState(false);
+  const removeListenersRef = useRef(() => {});
+
+  const startListening = () => {
+    requestOtpAutofill();
+
+    const removeListeners = listenOtpAutofill(
+      (otp) => {
+        setOtpCode(otp);
+        setIsListening(false);
+      },
+      (error) => {
+        console.error('Error:', error);
+        setIsListening(false);
+      },
+      (status) => {
+        console.log('Status:', status);
+      }
+    );
+
+    removeListenersRef.current = removeListeners;
+    setIsListening(true);
+  };
+
+  const stopListening = () => {
+    removeListenersRef.current();
+    stopOtpAutofill();
+    setIsListening(false);
+  };
+
+  return (
+    <View>
+      <Text>Advanced OTP Screen</Text>
+      <TextInput
+        value={otpCode}
+        onChangeText={setOtpCode}
+        placeholder="Enter OTP"
+        keyboardType="numeric"
+      />
+
+      {!isListening ? (
+        <Button title="Start Listening for SMS" onPress={startListening} />
+      ) : (
+        <Button title="Stop Listening" onPress={stopListening} />
+      )}
+
+      <Text>
+        Status: {isListening ? 'Listening for SMS...' : 'Not listening'}
+      </Text>
+    </View>
   );
 }
 ```
 
 ---
 
-## 🎣 Hook Personalizado
+## 🔧 Import Options
 
 ```js
-// useOtpAutofill.ts
-import { useEffect } from 'react';
+// Option 1: Named imports (recommended)
 import {
-  listenOtpAutofill,
   requestOtpAutofill,
+  listenOtpAutofill,
   stopOtpAutofill,
 } from 'rn-sms-otp-autofill';
 
-export function useOtpAutofill(
-  onOtp: (otp: string) => void,
-  onError?: (error: string) => void
-) {
-  useEffect(() => {
-    requestOtpAutofill();
-    const removeListener = listenOtpAutofill(onOtp, onError);
+// Option 2: Default import
+import RnSmsOtpAutofill from 'rn-sms-otp-autofill';
+// Use: RnSmsOtpAutofill.requestOtpAutofill()
 
-    return () => {
-      removeListener();
-      stopOtpAutofill();
-    };
-  }, [onOtp, onError]);
-}
+// Option 3: Import the custom hook
+import { useOtpAutofill } from 'rn-sms-otp-autofill';
 ```
 
 ---
 
-## 📚 API
+## 📱 Events
 
-- **requestOtpAutofill()**  
-  Inicia o listener para mensagens SMS.
+The library emits these events internally:
 
-- **listenOtpAutofill(callback, onError?)**  
-  Escuta por códigos OTP. Retorna função para remover o listener.
+- `onOtpAutofill` - When OTP is received
+- `onOtpAutofillError` - When an error occurs
+- `onOtpAutofillStatus` - For status updates
 
-- **stopOtpAutofill()**  
-  Para o listener e limpa recursos.
-
----
-
-## ⚠️ Importante
-
-- React Native: Requer versão 0.68+ com New Architecture
-- Android: ✅ Suportado (API 16+)
-- iOS: Use o autofill nativo do sistema
-- Permissões: RECEIVE_SMS e READ_SMS (incluídas automaticamente)
-- Detecção: Códigos de 4-6 dígitos apenas
-- Arquitetura: TurboModule (New Architecture)
+> **Note:** You don't need to handle these events directly. Use the `listenOtpAutofill` function instead.
 
 ---
 
-## 📄 Licença
+## 🎯 How It Works
 
-MIT
+1. **App calls `requestOtpAutofill()`** - Starts Google's SMS Retriever API
+2. **Google's API listens for SMS** - Automatically detects incoming SMS messages
+3. **SMS arrives** - Google processes the message in the background
+4. **OTP extraction** - The library extracts the OTP code from the SMS
+5. **Callback triggered** - Your `onOtp` callback receives the extracted OTP
+6. **Auto-fill** - You can now automatically fill your OTP input fields
+
+---
+
+## 🔒 Privacy & Security
+
+- **No SMS permissions required** - Users don't need to grant SMS access
+- **Google approved** - Uses official Google APIs
+- **Privacy-friendly** - Only processes SMS messages when your app is active
+- **Secure** - Follows Google's security best practices
+- **Background processing** - Works even when the app is in the background
+
+---
+
+## 🚨 Common Issues & Solutions
+
+### Issue: OTP not being received
+
+**Solution:** Ensure you're calling `requestOtpAutofill()` before setting up listeners.
+
+### Issue: Multiple OTP inputs
+
+**Solution:** Use a single instance of the listeners per screen. Don't call the functions multiple times.
+
+### Issue: Memory leaks
+
+**Solution:** Always call the cleanup function returned by `listenOtpAutofill()` and `stopOtpAutofill()` in your cleanup.
+
+---
+
+## 📱 Example App
+
+Check out the complete example in the `example/` folder:
+
+- Firebase phone authentication
+- Modern UI with animations
+- OTP auto-filling demonstration
+- Error handling and status updates
+- Complete implementation patterns
+
+---
+
+## 🤝 Contributing
+
+We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for details.
+
+---
+
+## 📄 License
+
+MIT License - see [LICENSE](LICENSE) for details.

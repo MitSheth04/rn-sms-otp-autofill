@@ -14,7 +14,6 @@ import {
   signInWithPhoneNumber as firebaseSignInWithPhoneNumber,
 } from '@react-native-firebase/auth';
 import { useOtpAutofill } from './useOtpAutofill';
-import { useSmsPermission } from './useSmsPermission';
 import { OtpInput } from './OtpInput';
 
 // Componente customizado para botão moderno
@@ -84,6 +83,7 @@ export default function App() {
   const [code, setCode] = useState('');
   const [message, setMessage] = useState('');
   const [errorState, setErrorState] = useState('');
+  const [statusMessage, setStatusMessage] = useState('');
   const [loadingSend, setLoadingSend] = useState(false);
   const [loadingConfirm, setLoadingConfirm] = useState(false);
 
@@ -136,6 +136,11 @@ export default function App() {
     (err) => {
       setErrorState(err);
       setMessage('');
+    },
+    (status) => {
+      setStatusMessage(status);
+      // Clear status after 3 seconds
+      setTimeout(() => setStatusMessage(''), 3000);
     }
   );
 
@@ -163,6 +168,7 @@ export default function App() {
     setCode('');
     setMessage('');
     setErrorState('');
+    setStatusMessage('');
     setLoadingSend(false);
     setLoadingConfirm(false);
 
@@ -192,8 +198,6 @@ export default function App() {
     }
   };
 
-  useSmsPermission();
-
   return (
     <>
       <StatusBar barStyle="light-content" backgroundColor="#1a1a2e" />
@@ -210,9 +214,16 @@ export default function App() {
           <View style={styles.header}>
             <Text style={styles.title}>SMS Verification</Text>
             <Text style={styles.subtitle}>
-              SMS code autofill (Firebase) using Native Module
+              SMS code autofill using Google's SMS Retriever API
             </Text>
           </View>
+
+          {/* Status Message Display */}
+          {statusMessage ? (
+            <Animated.View style={styles.statusContainer}>
+              <Text style={styles.statusText}>{statusMessage}</Text>
+            </Animated.View>
+          ) : null}
 
           <View style={styles.form}>
             <View style={styles.inputContainer}>
@@ -422,5 +433,19 @@ const styles = StyleSheet.create({
     marginTop: 16,
     borderLeftWidth: 4,
     borderLeftColor: '#ff453a',
+  },
+  statusContainer: {
+    backgroundColor: '#1c1c1e',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 24,
+    borderLeftWidth: 4,
+    borderLeftColor: '#007AFF',
+  },
+  statusText: {
+    color: '#007AFF',
+    fontSize: 14,
+    fontWeight: '500',
+    textAlign: 'center',
   },
 });

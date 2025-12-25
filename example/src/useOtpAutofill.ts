@@ -7,14 +7,15 @@ import {
 
 export function useOtpAutofill(
   onOtp: (otp: string) => void,
-  onError?: (error: string) => void
+  onError?: (error: string) => void,
+  onStatus?: (status: string) => void
 ) {
   useEffect(() => {
     requestOtpAutofill();
-    const removeListener = listenOtpAutofill(onOtp, onError);
+    const removeListener = listenOtpAutofill(onOtp, onError, onStatus);
     return () => {
       removeListener();
       stopOtpAutofill();
     };
-  }, [onOtp, onError]);
+  }, [onOtp, onError, onStatus]);
 }
